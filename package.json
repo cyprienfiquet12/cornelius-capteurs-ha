@@ -1,0 +1,11 @@
+{
+  "name": "cornelius-capteurs-ha",
+  "version": "1.0.0",
+  "description": "Module Cornelius : capteurs Home Assistant affichés en permanence sur le miroir.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.2.0 <25"
+  }
+}

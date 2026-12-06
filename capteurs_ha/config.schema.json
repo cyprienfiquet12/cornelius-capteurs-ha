@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CapteursHaConfig v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["haUrl", "entity1", "entity1Label", "entity2", "entity2Label", "entity3", "entity3Label", "entity4", "entity4Label"],
+  "properties": {
+    "haUrl": {
+      "title": "Adresse Home Assistant",
+      "description": "Adresse de base, sans chemin. Sur la box elle-même : http://127.0.0.1:8123.",
+      "type": "string",
+      "pattern": "^https?://[^/?#\\s]+$",
+      "maxLength": 200,
+      "examples": ["http://127.0.0.1:8123"]
+    },
+    "entity1": { "type": ["string", "null"], "pattern": "^[a-z_]+\\.[a-z0-9_]+$", "maxLength": 255 },
+    "entity1Label": { "type": ["string", "null"], "maxLength": 120 },
+    "entity2": { "type": ["string", "null"], "pattern": "^[a-z_]+\\.[a-z0-9_]+$", "maxLength": 255 },
+    "entity2Label": { "type": ["string", "null"], "maxLength": 120 },
+    "entity3": { "type": ["string", "null"], "pattern": "^[a-z_]+\\.[a-z0-9_]+$", "maxLength": 255 },
+    "entity3Label": { "type": ["string", "null"], "maxLength": 120 },
+    "entity4": { "type": ["string", "null"], "pattern": "^[a-z_]+\\.[a-z0-9_]+$", "maxLength": 255 },
+    "entity4Label": { "type": ["string", "null"], "maxLength": 120 }
+  }
+}
