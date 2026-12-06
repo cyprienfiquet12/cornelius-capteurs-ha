@@ -23,13 +23,21 @@ type Entity = {
   state: string;
   unit: string | null;
   deviceClass: string | null;
+  /** Entités météo (`weather.*`) : température actuelle, « 6,2 °C ». */
+  temperature?: string | null;
 };
 type CapteursData = { entities: Entity[] };
 
 type HaState = {
   entity_id?: unknown;
   state?: unknown;
-  attributes?: { friendly_name?: unknown; unit_of_measurement?: unknown; device_class?: unknown };
+  attributes?: {
+    friendly_name?: unknown;
+    unit_of_measurement?: unknown;
+    device_class?: unknown;
+    temperature?: unknown;
+    temperature_unit?: unknown;
+  };
 };
 
 const SLOTS: Slot[] = [1, 2, 3, 4];
@@ -68,16 +76,43 @@ const STATES: Record<string, string> = {
   unknown: 'inconnu',
 };
 
-/** « 21.23 » + « °C » → « 21,2 °C » ; « on » → « allumé ». */
+/** Conditions des entités `weather.*` : libellé et icône du miroir. */
+const WEATHER: Record<string, [string, string]> = {
+  'clear-night': ['Nuit claire', 'moon'],
+  cloudy: ['Nuageux', 'cloud'],
+  exceptional: ['Exceptionnel', 'cloud-lightning'],
+  fog: ['Brouillard', 'cloud-fog'],
+  hail: ['Grêle', 'cloud-hail'],
+  lightning: ['Orage', 'cloud-lightning'],
+  'lightning-rainy': ['Orage et pluie', 'cloud-lightning'],
+  partlycloudy: ['Partiellement nuageux', 'cloud-sun'],
+  pouring: ['Averses', 'cloud-rain'],
+  rainy: ['Pluie', 'cloud-rain'],
+  snowy: ['Neige', 'cloud-snow'],
+  'snowy-rainy': ['Pluie et neige', 'cloud-snow'],
+  sunny: ['Ensoleillé', 'sun'],
+  windy: ['Venteux', 'wind'],
+  'windy-variant': ['Venteux et nuageux', 'wind'],
+};
+const isWeather = (entity: Entity) => entity.id.startsWith('weather.');
+
+function formatNumber(raw: string): string {
+  const decimals = (raw.split('.')[1] ?? '').length;
+  return Number(raw).toLocaleString('fr-FR', {
+    minimumFractionDigits: Math.min(decimals, 1),
+    maximumFractionDigits: 1,
+  });
+}
+
+/** « 21.23 » + « °C » → « 21,2 °C » ; « on » → « allumé » ; météo → « Nuageux · 6,2 °C ». */
 function formatState(entity: Entity): string {
   const raw = entity.state.trim();
+  if (isWeather(entity)) {
+    const label = WEATHER[raw]?.[0] ?? STATES[raw.toLowerCase()] ?? (raw || 'inconnu');
+    return clip(entity.temperature ? `${label} · ${entity.temperature}` : label, 120);
+  }
   if (raw !== '' && /^-?\d+(\.\d+)?$/.test(raw)) {
-    const n = Number(raw);
-    const decimals = (raw.split('.')[1] ?? '').length;
-    const text = n.toLocaleString('fr-FR', {
-      minimumFractionDigits: Math.min(decimals, 1),
-      maximumFractionDigits: 1,
-    });
+    const text = formatNumber(raw);
     return clip(entity.unit ? `${text} ${entity.unit}` : text, 120);
   }
   const word = STATES[raw.toLowerCase()];
@@ -87,7 +122,11 @@ function formatState(entity: Entity): string {
 
 const ICONS: Record<string, string> = { temperature: 'thermometer', humidity: 'droplets' };
 const iconOf = (entity: Entity) => {
-  const icon = entity.deviceClass ? ICONS[entity.deviceClass] : undefined;
+  const icon = isWeather(entity)
+    ? WEATHER[entity.state.trim()]?.[1]
+    : entity.deviceClass
+      ? ICONS[entity.deviceClass]
+      : undefined;
   return icon ? { icon } : {};
 };
 
@@ -103,9 +142,19 @@ function checkStatus(status: number, what: string) {
   if (status !== 200) throw new AddonCollectError('upstream', `Réponse HTTP ${status} inattendue de Home Assistant.`);
 }
 
+function weatherTemperature(id: string, attributes: NonNullable<HaState['attributes']>): string | null {
+  if (!id.startsWith('weather.')) return null;
+  const t = attributes.temperature;
+  const raw = typeof t === 'number' ? String(t) : typeof t === 'string' ? t.trim() : '';
+  if (!/^-?\d+(\.\d+)?$/.test(raw)) return null;
+  const unit = str(attributes.temperature_unit, 10);
+  return clip(unit ? `${formatNumber(raw)} ${unit}` : formatNumber(raw), 30);
+}
+
 function toEntity(id: string, payload: HaState, label: string | null): Entity {
   const attributes = payload.attributes ?? {};
   return {
+    temperature: weatherTemperature(id, attributes),
     id,
     name: label ?? str(attributes.friendly_name, 120) ?? id,
     state: typeof payload.state === 'string' ? clip(payload.state, 255) : 'unknown',
@@ -117,7 +166,7 @@ function toEntity(id: string, payload: HaState, label: string | null): Entity {
 const addon: AddonDefinition<CapteursConfig, CapteursData> = {
   id: 'capteurs_ha',
   apiVersion: 1,
-  version: '1.0.0',
+  version: '1.1.0',
   minCoreVersion: '0.4.1',
   sourceLabel: 'Home Assistant',
   display: {
@@ -249,12 +298,20 @@ const addon: AddonDefinition<CapteursConfig, CapteursData> = {
     present(snapshot) {
       const entities = snapshot.data?.entities;
       if (!entities || entities.length === 0) throw new Error('Aucun capteur à afficher.');
-      const [first, ...rest] = entities;
+      // Température puis humidité : les deux en valeur principale (« 20,6 °C · 58 % »), car le
+      // miroir d'un téléphone en paysage ne montre que la première ligne sous la valeur.
+      const pair =
+        entities.length >= 2 &&
+        entities[0].deviceClass === 'temperature' &&
+        entities[1].deviceClass === 'humidity';
+      const [first, ...others] = entities;
+      const rest = pair ? others.slice(1) : others;
+      const value = pair ? `${formatState(first)} · ${formatState(entities[1])}` : formatState(first);
       return {
         layout: 'metric',
         title: 'Capteurs',
         ...iconOf(first),
-        value: formatState(first),
+        value: clip(value, 120),
         subtitle: clip(first.name, 120),
         items: rest.slice(0, 3).map((e) => ({ label: clip(e.name, 80), value: formatState(e), ...iconOf(e) })),
         showCollectedAt: false,

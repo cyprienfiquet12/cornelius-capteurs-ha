@@ -15,7 +15,9 @@ Affiche en permanence sur le miroir jusqu’à quatre capteurs de Home Assistant
 
 - La valeur du capteur principal en grand (« 21,2 °C »), son nom dessous ;
 - une ligne par capteur supplémentaire (« Thermomètre Humidité 58,7 % ») ;
-- les états courants traduits : allumé, éteint, ouvert, fermé, indisponible…
+- les états courants traduits : allumé, éteint, ouvert, fermé, indisponible… ;
+- les entités météo (`weather.…`) : condition en français et température (« Partiellement nuageux · 6,2 °C »), avec l’icône du temps ;
+- si le capteur principal est une température et la ligne 1 une humidité, les deux s’affichent ensemble en grand (« 20,6 °C · 58,7 % ») : sur un téléphone en paysage, le miroir ne montre que la première ligne sous la valeur, qui reste ainsi libre pour un autre capteur (la météo, par exemple).
 
 Les relevés sont relus toutes les minutes. À la voix : « Cornelius, quelle température fait-il ? ».
 

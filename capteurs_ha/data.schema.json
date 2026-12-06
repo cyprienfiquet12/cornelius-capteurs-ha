@@ -18,7 +18,8 @@
           "name": { "type": "string", "minLength": 1, "maxLength": 120 },
           "state": { "type": "string", "maxLength": 255 },
           "unit": { "type": ["string", "null"], "maxLength": 20 },
-          "deviceClass": { "type": ["string", "null"], "maxLength": 40 }
+          "deviceClass": { "type": ["string", "null"], "maxLength": 40 },
+          "temperature": { "type": ["string", "null"], "maxLength": 30 }
         }
       }
     }
